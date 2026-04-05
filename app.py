@@ -7,7 +7,7 @@ from huggingface_hub import hf_hub_download
 # -------------------------------
 # LOAD MODEL
 # -------------------------------
-MODEL_REPO = "Ishitaagrawal03/Audio-Medical"  # 🔥 CHANGE THIS
+MODEL_REPO = "Ishitaagrawal03/medical"  # 🔥 CHANGE THIS
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL_REPO)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_REPO)
