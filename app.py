@@ -1,20 +1,30 @@
 import torch
 import pickle
 import gradio as gr
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+import whisper
+from transformers import AutoTokenizer, DistilBertForSequenceClassification
 from huggingface_hub import hf_hub_download
 
 # -------------------------------
 # LOAD MODEL
 # -------------------------------
-MODEL_REPO = "Ishitaagrawal03/medical"  # 🔥 CHANGE THIS
+MODEL_PATH = "Ishitaagrawal03/medical"
 
+# Whisper
+whisper_model = whisper.load_model("base")
+
+# BERT
 tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
 model = DistilBertForSequenceClassification.from_pretrained(MODEL_PATH)
 model.eval()
 
-# Load label encoder
-with open("label_encoder.pkl", "rb") as f:
+# Label encoder (from HF repo)
+label_path = hf_hub_download(
+    repo_id=MODEL_PATH,
+    filename="label_encoder.pkl"
+)
+
+with open(label_path, "rb") as f:
     label_encoder = pickle.load(f)
 
 # -------------------------------
@@ -59,8 +69,4 @@ demo = gr.Interface(
     description="Upload audio → get transcription + diagnosis"
 )
 
-# -------------------------------
-# RUN
-# -------------------------------
-if __name__ == "__main__":
-    demo.launch()
+demo.launch()
