@@ -58,8 +58,7 @@ demo = gr.Interface(
         gr.Text(label="Confidence")
     ],
     title="🩺 Medical AI Assistant",
-    description="Analyze symptoms using AI",
-    allow_flagging="never"
+    description="Analyze symptoms using AI"
 )
 
 # -------------------------------
