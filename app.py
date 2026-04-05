@@ -9,56 +9,54 @@ from huggingface_hub import hf_hub_download
 # -------------------------------
 MODEL_REPO = "Ishitaagrawal03/medical"  # 🔥 CHANGE THIS
 
-tokenizer = AutoTokenizer.from_pretrained(MODEL_REPO)
-model = AutoModelForSequenceClassification.from_pretrained(MODEL_REPO)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+model = DistilBertForSequenceClassification.from_pretrained(MODEL_PATH)
 model.eval()
 
 # Load label encoder
-label_path = hf_hub_download(
-    repo_id=MODEL_REPO,
-    filename="label_encoder.pkl"
-)
-
-with open(label_path, "rb") as f:
+with open("label_encoder.pkl", "rb") as f:
     label_encoder = pickle.load(f)
 
 # -------------------------------
-# PREDICTION FUNCTION
+# MAIN FUNCTION
 # -------------------------------
-def predict(text):
-    if not text.strip():
-        return "Please enter symptoms", ""
+def process_audio(audio):
+    if audio is None:
+        return "No audio provided", "", ""
 
+    # Transcription
+    result = whisper_model.transcribe(audio)
+    text = result["text"]
+
+    # Prediction
     inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True)
 
     with torch.no_grad():
         outputs = model(**inputs)
 
     logits = outputs.logits
-    predicted_class_id = torch.argmax(logits, dim=1).item()
+    pred_id = torch.argmax(logits, dim=1).item()
 
     probs = torch.softmax(logits, dim=1)
-    confidence = probs[0][predicted_class_id].item()
+    confidence = probs[0][pred_id].item()
 
-    prediction = label_encoder.inverse_transform([predicted_class_id])[0]
+    prediction = label_encoder.inverse_transform([pred_id])[0]
 
-    return prediction, f"{round(confidence * 100, 1)}%"
+    return text, prediction, f"{round(confidence*100,1)}%"
 
 # -------------------------------
 # UI
 # -------------------------------
 demo = gr.Interface(
-    fn=predict,
-    inputs=gr.Textbox(
-        lines=2,
-        placeholder="Enter symptoms (e.g. fever, cough, headache)"
-    ),
+    fn=process_audio,
+    inputs=gr.Audio(type="filepath", label="Upload Audio (wav/mp3)"),
     outputs=[
+        gr.Text(label="Transcription"),
         gr.Text(label="Predicted Condition"),
         gr.Text(label="Confidence")
     ],
     title="🩺 Medical AI Assistant",
-    description="Analyze symptoms using AI"
+    description="Upload audio → get transcription + diagnosis"
 )
 
 # -------------------------------
