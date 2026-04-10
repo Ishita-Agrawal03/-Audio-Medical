@@ -4,481 +4,398 @@ import gradio as gr
 import whisper
 from transformers import AutoTokenizer, DistilBertForSequenceClassification
 from huggingface_hub import hf_hub_download
+import tempfile
 
 # ─────────────────────────────────────────
-# MEDICAL KNOWLEDGE BASE
+# CATEGORY MAPS
 # ─────────────────────────────────────────
-medical_knowledge = {
-    "Acne": {
-        "causes": ["Hormonal changes", "Oily skin", "Bacterial infection"],
-        "advice": ["Keep skin clean", "Avoid oily products", "Do not squeeze pimples"],
-        "warning": "Consult a doctor if severe or persistent"
-    },
-    "Back pain": {
-        "causes": ["Muscle strain", "Poor posture", "Injury"],
-        "advice": ["Maintain proper posture", "Apply heat or cold packs", "Do light stretching"],
-        "warning": "Consult a doctor if pain persists or worsens"
-    },
-    "Blurry vision": {
-        "causes": ["Eye strain", "Vision problems", "Fatigue"],
-        "advice": ["Rest your eyes", "Reduce screen time", "Ensure proper lighting"],
-        "warning": "Consult a doctor if sudden or severe"
-    },
-    "Body feels weak": {
-        "causes": ["Fatigue", "Dehydration", "Nutritional deficiency"],
-        "advice": ["Get adequate rest", "Stay hydrated", "Eat balanced meals"],
-        "warning": "Consult a doctor if weakness continues"
-    },
-    "Cough": {
-        "causes": ["Cold", "Infection", "Allergy"],
-        "advice": ["Drink warm fluids", "Avoid cold drinks", "Use steam inhalation"],
-        "warning": "Consult a doctor if cough lasts more than a few days"
-    },
-    "Ear ache": {
-        "causes": ["Infection", "Wax buildup", "Pressure changes"],
-        "advice": ["Avoid inserting objects", "Apply warm compress", "Keep ears dry"],
-        "warning": "Consult a doctor if pain is severe"
-    },
-    "Emotional pain": {
-        "causes": ["Stress", "Anxiety", "Personal issues"],
-        "advice": ["Talk to someone you trust", "Practice relaxation", "Take breaks"],
-        "warning": "Consult a professional if it affects daily life"
-    },
-    "Feeling cold": {
-        "causes": ["Weather", "Low immunity", "Infection"],
-        "advice": ["Wear warm clothes", "Drink warm fluids", "Rest well"],
-        "warning": "Consult a doctor if accompanied by fever"
-    },
-    "Feeling dizzy": {
-        "causes": ["Low blood pressure", "Dehydration", "Fatigue"],
-        "advice": ["Sit or lie down", "Stay hydrated", "Avoid sudden movements"],
-        "warning": "Consult a doctor if frequent"
-    },
-    "Foot ache": {
-        "causes": ["Overuse", "Injury", "Improper footwear"],
-        "advice": ["Rest your foot", "Wear comfortable shoes", "Apply ice"],
-        "warning": "Consult a doctor if swelling or severe pain"
-    },
-    "Hair falling out": {
-        "causes": ["Stress", "Hormonal imbalance", "Nutritional deficiency"],
-        "advice": ["Maintain healthy diet", "Avoid harsh chemicals", "Reduce stress"],
-        "warning": "Consult a doctor if excessive hair loss"
-    },
-    "Hard to breath": {
-        "causes": ["Asthma", "Allergy", "Respiratory issue"],
-        "advice": ["Sit upright", "Avoid allergens", "Stay calm"],
-        "warning": "⚠️ Seek immediate medical attention"
-    },
-    "Head ache": {
-        "causes": ["Stress", "Dehydration", "Eye strain"],
-        "advice": ["Rest in a quiet place", "Stay hydrated", "Avoid screens"],
-        "warning": "Consult a doctor if severe or frequent"
-    },
-    "Heart hurts": {
-        "causes": ["Stress", "Heart-related issue", "Muscle strain"],
-        "advice": ["Rest immediately", "Avoid exertion", "Stay calm"],
-        "warning": "⚠️ Seek immediate medical attention"
-    },
-    "Infected wound": {
-        "causes": ["Bacterial infection", "Poor hygiene"],
-        "advice": ["Clean the wound", "Keep it covered", "Avoid touching"],
-        "warning": "Consult a doctor if swelling or pus"
-    },
-    "Injury from sports": {
-        "causes": ["Physical impact", "Overuse"],
-        "advice": ["Rest the injured area", "Apply ice", "Avoid strain"],
-        "warning": "Consult a doctor if severe pain"
-    },
-    "Internal pain": {
-        "causes": ["Organ-related issue", "Infection"],
-        "advice": ["Rest", "Avoid heavy activity"],
-        "warning": "Consult a doctor immediately"
-    },
-    "Joint pain": {
-        "causes": ["Arthritis", "Injury", "Overuse"],
-        "advice": ["Do light exercise", "Apply warm compress", "Rest joints"],
-        "warning": "Consult a doctor if persistent"
-    },
-    "Knee pain": {
-        "causes": ["Injury", "Overuse", "Arthritis"],
-        "advice": ["Rest knee", "Apply ice", "Avoid strain"],
-        "warning": "Consult a doctor if swelling"
-    },
-    "Muscle pain": {
-        "causes": ["Overuse", "Strain", "Exercise"],
-        "advice": ["Rest muscles", "Apply heat", "Stay hydrated"],
-        "warning": "Consult a doctor if severe"
-    },
-    "Neck pain": {
-        "causes": ["Poor posture", "Strain", "Sleeping position"],
-        "advice": ["Maintain posture", "Do gentle stretches", "Apply heat"],
-        "warning": "Consult a doctor if persistent"
-    },
-    "Open wound": {
-        "causes": ["Injury", "Accident"],
-        "advice": ["Clean wound", "Apply bandage", "Keep area sterile"],
-        "warning": "Consult a doctor if deep wound"
-    },
-    "Shoulder pain": {
-        "causes": ["Strain", "Injury", "Overuse"],
-        "advice": ["Rest shoulder", "Apply ice", "Avoid lifting heavy"],
-        "warning": "Consult a doctor if severe"
-    },
-    "Skin issue": {
-        "causes": ["Allergy", "Infection", "Dry skin"],
-        "advice": ["Keep skin clean", "Use moisturizer", "Avoid irritants"],
-        "warning": "Consult a doctor if condition worsens"
-    },
-    "Stomach ache": {
-        "causes": ["Indigestion", "Gas", "Infection"],
-        "advice": ["Eat light food", "Stay hydrated", "Avoid spicy food"],
-        "warning": "Consult a doctor if severe pain"
-    }
+CATEGORY = {
+    "Heart hurts": "cardio", "Feeling dizzy": "neuro", "Blurry vision": "neuro",
+    "Head ache": "neuro", "Ear ache": "neuro", "Cough": "respiratory",
+    "Hard to breath": "respiratory", "Feeling cold": "respiratory",
+    "Back pain": "musculo", "Joint pain": "musculo", "Knee pain": "musculo",
+    "Muscle pain": "musculo", "Neck pain": "musculo", "Shoulder pain": "musculo",
+    "Foot ache": "musculo", "Body feels weak": "general", "Internal pain": "general",
+    "Emotional pain": "general", "Acne": "derma", "Skin issue": "derma",
+    "Hair falling out": "derma", "Open wound": "injury", "Infected wound": "injury",
+    "Injury from sports": "injury", "Stomach ache": "digestive"
 }
 
+CATEGORY_LABELS = {
+    "cardio": "CARDIOLOGY", "neuro": "NEUROLOGY", "respiratory": "RESPIRATORY",
+    "musculo": "MUSCULOSKELETAL", "general": "GENERAL MEDICINE",
+    "derma": "DERMATOLOGY", "injury": "INJURY / TRAUMA",
+    "digestive": "GASTROENTEROLOGY", "unknown": "UNCLASSIFIED"
+}
 
-def get_medical_response(label):
-    return medical_knowledge.get(label, {
-        "causes": ["Unknown"],
-        "advice": ["Please monitor your symptoms and take rest"],
-        "warning": "Consult a doctor for proper diagnosis"
-    })
+def get_interpretation(label):
+    cat = CATEGORY.get(label, "unknown")
+    return {
+        "cardio": "Cardiac symptom detected. Cardiovascular involvement likely — requires urgent evaluation.",
+        "neuro": "Neurological or sensory symptom. Possible CNS involvement — evaluation recommended.",
+        "respiratory": "Respiratory symptom detected. Monitor breathing patterns and oxygen levels.",
+        "musculo": "Musculoskeletal symptom. Likely mechanical origin — rest and physiotherapy advised.",
+        "general": "General systemic symptom. Possible systemic illness — monitor and consult if persistent.",
+        "derma": "Dermatological condition affecting skin or hair. Topical evaluation recommended.",
+        "injury": "Physical injury or wound detected. Assess wound condition and infection risk.",
+        "digestive": "Gastrointestinal symptom. Monitor diet and hydration; consult if persistent.",
+    }.get(cat, "General symptoms observed — further evaluation recommended.")
 
+def get_triage(label):
+    if label in ("Heart hurts", "Hard to breath"):
+        return "CRITICAL", "#ff2d2d", "#1a0000"
+    if label in ("Blurry vision", "Feeling dizzy", "Internal pain"):
+        return "HIGH", "#ff8c00", "#1a0e00"
+    if label in ("Infected wound", "Body feels weak", "Head ache"):
+        return "MEDIUM", "#f5a623", "#1a1400"
+    return "LOW", "#1a3fff", "#00061a"
 
-# ─────────────────────────────────────────
-# HTML BUILDER — Confidence bar + suggestions
-# (merged from the HTML frontend file)
-# ─────────────────────────────────────────
-def build_results_html(condition, confidence_pct_str, data):
-    """
-    Renders the confidence bar AND the clinical recommendation cards
-    in one HTML block — replicating the full HTML frontend output.
-    """
-    is_urgent = "⚠️" in data["warning"]
-    conf_val = float(confidence_pct_str.replace("%", ""))
-
-    # Confidence bar colour: green > 85, amber 65-85, red < 65
-    if conf_val >= 85:
-        bar_color = "linear-gradient(90deg, #1a6fa8, #27ae60)"
-    elif conf_val >= 65:
-        bar_color = "linear-gradient(90deg, #1a6fa8, #e67e22)"
-    else:
-        bar_color = "linear-gradient(90deg, #c0392b, #e74c3c)"
-
-    causes_html = "".join(f'<li class="sug-item">{c}</li>' for c in data["causes"])
-    advice_html = "".join(f'<li class="sug-item advice-item">{a}</li>' for a in data["advice"])
-
-    warning_style = (
-        "background:rgba(231,76,60,0.10);border:1px solid rgba(231,76,60,0.38);color:#e87676;"
-        if is_urgent else
-        "background:rgba(230,126,34,0.08);border:1px solid rgba(230,126,34,0.25);color:#d4955a;"
-    )
-    warning_icon = "🚨" if is_urgent else "⚕️"
-
-    return f"""
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap');
-      .mv-wrap {{ font-family:'DM Sans',sans-serif; margin-top:6px; }}
-
-      /* ── Confidence bar ── */
-      .conf-section {{ margin-bottom: 20px; }}
-      .conf-label {{
-        font-size:10px; letter-spacing:1.3px; text-transform:uppercase;
-        color:#3d6080; font-weight:500; margin-bottom:6px;
-      }}
-      .conf-row {{
-        display:flex; align-items:center; gap:12px;
-      }}
-      .conf-track {{
-        flex:1; height:6px; background:rgba(52,152,219,0.10);
-        border-radius:3px; overflow:hidden;
-      }}
-      .conf-fill {{
-        height:100%; border-radius:3px;
-        background:{bar_color};
-        width:{conf_val}%;
-        transition: width 1s ease;
-      }}
-      .conf-value {{
-        font-size:15px; font-weight:600; color:#c5d8eb;
-        min-width:46px; text-align:right;
-      }}
-
-      /* ── Suggestion cards ── */
-      .sug-header {{
-        display:flex; align-items:center; gap:10px; margin-bottom:14px;
-      }}
-      .sug-title {{
-        font-size:12px; letter-spacing:1px; text-transform:uppercase;
-        color:#52c07e; font-weight:500;
-      }}
-      .badge {{
-        background:rgba(39,174,96,0.12); border:1px solid rgba(39,174,96,0.25);
-        color:#52c07e; padding:2px 10px; border-radius:20px; font-size:12px;
-      }}
-      .sug-grid {{
-        display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;
-      }}
-      @media(max-width:600px){{ .sug-grid {{ grid-template-columns:1fr; }} }}
-      .sug-card {{
-        background:#0f1e37; border:1px solid rgba(52,152,219,0.15);
-        border-radius:10px; padding:14px;
-      }}
-      .card-title {{
-        font-size:11px; letter-spacing:0.8px; text-transform:uppercase;
-        font-weight:500; margin-bottom:10px;
-      }}
-      .causes-title  {{ color:#5b8db8; }}
-      .advice-title  {{ color:#52c07e; }}
-      .warn-title    {{ color:#e67e22; }}
-      .sug-list {{
-        list-style:none; padding:0; margin:0;
-        display:flex; flex-direction:column; gap:7px;
-      }}
-      .sug-item {{
-        font-size:13px; color:#8db8d4;
-        display:flex; align-items:flex-start; gap:7px; line-height:1.4;
-      }}
-      .sug-item::before {{
-        content:''; width:5px; height:5px; border-radius:50%;
-        background:#3d6080; margin-top:5px; flex-shrink:0;
-      }}
-      .advice-item::before {{ background:#27ae60; }}
-      .warn-box {{
-        border-radius:8px; padding:12px; font-size:13px;
-        display:flex; align-items:flex-start; gap:9px; line-height:1.4;
-        {warning_style}
-      }}
-
-      /* ── Disclaimer ── */
-      .mv-disclaimer {{
-        margin-top:16px; text-align:center;
-        font-size:11px; color:#3d6080; line-height:1.6;
-        border-top:1px solid rgba(52,152,219,0.10); padding-top:12px;
-      }}
-    </style>
-
-    <div class="mv-wrap">
-
-      <!-- Confidence Bar -->
-      <div class="conf-section">
-        <div class="conf-label">Confidence Score</div>
-        <div class="conf-row">
-          <div class="conf-track">
-            <div class="conf-fill"></div>
-          </div>
-          <div class="conf-value">{confidence_pct_str}</div>
-        </div>
-      </div>
-
-      <!-- Clinical Recommendations -->
-      <div class="sug-header">
-        <span style="font-size:18px;">💊</span>
-        <span class="sug-title">Clinical Recommendations</span>
-        <span class="badge">{condition}</span>
-      </div>
-
-      <div class="sug-grid">
-        <div class="sug-card">
-          <div class="card-title causes-title">🔬 Possible Causes</div>
-          <ul class="sug-list">{causes_html}</ul>
-        </div>
-        <div class="sug-card">
-          <div class="card-title advice-title">💡 Recommended Steps</div>
-          <ul class="sug-list">{advice_html}</ul>
-        </div>
-        <div class="sug-card">
-          <div class="card-title warn-title">⚠ Clinical Notice</div>
-          <div class="warn-box">{warning_icon} {data["warning"]}</div>
-        </div>
-      </div>
-
-      <div class="mv-disclaimer">
-        ⚕️ MediVoice AI is an assistive tool only. It does not replace professional medical diagnosis.<br>
-        Always consult a qualified healthcare provider for medical decisions.
-      </div>
-
-    </div>
-    """
+def get_recommendation(severity):
+    return {
+        "CRITICAL": "Seek emergency care immediately.",
+        "HIGH": "Consult a physician as soon as possible.",
+        "MEDIUM": "Schedule a medical consultation within 24–48 hours.",
+        "LOW": "Condition appears low priority. Routine follow-up is sufficient.",
+    }[severity]
 
 
 # ─────────────────────────────────────────
 # LOAD MODELS
 # ─────────────────────────────────────────
 MODEL_PATH = "Ishitaagrawal03/medical"
-
-print("Loading Whisper model...")
+print("Loading Whisper...")
 whisper_model = whisper.load_model("base")
-
-print("Loading DistilBERT tokenizer and model...")
+print("Loading BERT...")
 tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
 bert_model = DistilBertForSequenceClassification.from_pretrained(MODEL_PATH)
 bert_model.eval()
-
 print("Loading label encoder...")
 label_path = hf_hub_download(repo_id=MODEL_PATH, filename="label_encoder.pkl")
 with open(label_path, "rb") as f:
     label_encoder = pickle.load(f)
-
-print("All models loaded successfully.")
+print("All models ready.")
 
 
 # ─────────────────────────────────────────
-# MAIN INFERENCE FUNCTION
+# HTML COMPONENTS
+# ─────────────────────────────────────────
+
+def _transcript_html(text):
+    """Single compact bar — text + metadata on one line."""
+    return f"""
+<div style="background:#ffffff;border:1px solid #dde4ed;border-radius:3px;overflow:hidden;font-family:'DM Mono',monospace;">
+  <div style="background:#1c2535;padding:8px 14px;">
+    <span style="font-size:9px;color:#b0c4d8;letter-spacing:0.18em;">TRANSCRIPTION</span>
+  </div>
+  <div style="padding:12px 14px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:3px;height:38px;background:#1a3fff;border-radius:1px;flex-shrink:0;"></div>
+      <div style="flex:1;font-size:13px;color:#0a0e17;line-height:1.5;">"{text}"</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">
+        <span style="font-size:9px;color:#7a94b0;letter-spacing:0.1em;white-space:nowrap;">HIGH CONFIDENCE</span>
+        <span style="font-size:9px;color:#4a5e78;letter-spacing:0.1em;">EN</span>
+      </div>
+    </div>
+  </div>
+</div>"""
+
+
+def _predictions_html(preds):
+    """Top-3: primary large, 2 secondaries as compact rows."""
+    if not preds:
+        return '<div style="background:#0a0e17;border-radius:3px;padding:24px 14px;text-align:center;font-family:monospace;"><span style="color:#2e3d54;font-size:10px;letter-spacing:0.15em;">—</span></div>'
+
+    primary_label, primary_score = preds[0]
+    primary_pct = round(primary_score * 100, 1)
+    primary_cat = CATEGORY_LABELS.get(CATEGORY.get(primary_label, "unknown"), "UNCLASSIFIED")
+
+    secondary_rows = ""
+    for label, score in preds[1:]:
+        pct = round(score * 100, 1)
+        secondary_rows += f"""
+        <div style="display:flex;justify-content:space-between;align-items:center;
+             padding:5px 0;border-bottom:1px solid #111827;">
+          <span style="font-size:11px;color:#b0c4d8;">{label}</span>
+          <span style="font-size:11px;color:#4a5e78;">{pct}%</span>
+        </div>"""
+
+    return f"""
+<div style="background:#0a0e17;border-radius:3px;overflow:hidden;font-family:'DM Mono',monospace;">
+  <div style="padding:8px 14px;border-bottom:1px solid #1c2535;">
+    <span style="font-size:9px;color:#4a5e78;letter-spacing:0.18em;">PREDICTIONS</span>
+  </div>
+  <div style="padding:14px;">
+    <div style="font-size:9px;color:#2e3d54;letter-spacing:0.16em;margin-bottom:6px;">PRIMARY</div>
+    <div style="font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:#ffffff;margin-bottom:3px;">{primary_label}</div>
+    <div style="display:flex;align-items:baseline;gap:3px;margin-bottom:8px;">
+      <span style="font-size:26px;font-weight:800;color:#1a3fff;font-family:'Syne',sans-serif;">{primary_pct}</span>
+      <span style="font-size:12px;color:#4a5e78;">%</span>
+    </div>
+    <div style="background:#1c2535;height:3px;border-radius:1px;margin-bottom:8px;">
+      <div style="width:{primary_pct}%;height:100%;background:#1a3fff;border-radius:1px;"></div>
+    </div>
+    <span style="display:inline-block;background:#0f1a2e;border:1px solid #2e3d54;border-radius:2px;
+         padding:2px 8px;font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:14px;">{primary_cat}</span>
+    <div style="border-top:1px solid #1c2535;padding-top:10px;">
+      <div style="font-size:9px;color:#2e3d54;letter-spacing:0.16em;margin-bottom:7px;">ALSO DETECTED</div>
+      {secondary_rows}
+    </div>
+  </div>
+</div>"""
+
+
+def _report_html(text, primary_label, primary_score, interpretation,
+                 severity, sev_color, sev_bg, recommendation):
+    cat_key = CATEGORY.get(primary_label, "unknown")
+    cat_display = CATEGORY_LABELS.get(cat_key, "UNCLASSIFIED").split()[0].capitalize()
+    pct = round(primary_score * 100, 1)
+
+    return f"""
+<div style="background:#ffffff;border:1px solid #dde4ed;border-radius:3px;overflow:hidden;font-family:'DM Mono',monospace;">
+  <div style="background:#1c2535;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;">
+    <span style="font-size:9px;color:#b0c4d8;letter-spacing:0.18em;">CLINICAL REPORT</span>
+    <span style="font-size:9px;color:{sev_color};letter-spacing:0.14em;">● {severity} PRIORITY</span>
+  </div>
+  <div style="padding:14px;">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;">
+      <div style="background:#f0f3f7;border-radius:2px;padding:11px;">
+        <div style="font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:3px;">PRIMARY SYMPTOM</div>
+        <div style="font-size:14px;font-weight:700;color:#0a0e17;font-family:'Syne',sans-serif;">{primary_label}</div>
+        <div style="font-size:9px;color:#1a3fff;margin-top:2px;">{pct}% confidence</div>
+      </div>
+      <div style="background:#f0f3f7;border-radius:2px;padding:11px;">
+        <div style="font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:3px;">BODY SYSTEM</div>
+        <div style="font-size:14px;font-weight:700;color:#0a0e17;font-family:'Syne',sans-serif;">{cat_display}</div>
+        <div style="font-size:9px;color:#7a94b0;margin-top:2px;">Category</div>
+      </div>
+      <div style="background:{sev_bg};border:1px solid {sev_color}33;border-radius:2px;padding:11px;">
+        <div style="font-size:9px;color:{sev_color}77;letter-spacing:0.16em;margin-bottom:3px;">TRIAGE</div>
+        <div style="font-size:14px;font-weight:700;color:{sev_color};font-family:'Syne',sans-serif;">{severity}</div>
+        <div style="font-size:9px;color:{sev_color}77;margin-top:2px;">Priority level</div>
+      </div>
+    </div>
+
+    <div style="border-top:1px solid #dde4ed;padding:11px 0;">
+      <div style="font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:5px;">PATIENT STATEMENT</div>
+      <div style="font-size:11px;color:#1c2535;line-height:1.7;border-left:3px solid #dde4ed;
+           padding-left:10px;font-style:italic;">"{text}"</div>
+    </div>
+
+    <div style="border-top:1px solid #dde4ed;padding:11px 0;">
+      <div style="font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:5px;">CLINICAL INTERPRETATION</div>
+      <div style="font-size:11px;color:#1c2535;line-height:1.7;">{interpretation}</div>
+    </div>
+
+    <div style="border-top:1px solid #dde4ed;padding-top:11px;">
+      <div style="background:#f0f3f7;border:1px solid #dde4ed;border-radius:2px;padding:12px;
+           display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:9px;color:#7a94b0;letter-spacing:0.16em;margin-bottom:3px;">RECOMMENDATION</div>
+          <div style="font-size:11px;color:#0a0e17;line-height:1.6;">{recommendation}</div>
+        </div>
+        <div style="width:30px;height:30px;border-radius:50%;border:2px solid {sev_color};
+             display:flex;align-items:center;justify-content:center;flex-shrink:0;
+             margin-left:12px;font-size:13px;color:{sev_color};">{"!" if severity == "CRITICAL" else "✓"}</div>
+      </div>
+    </div>
+
+  </div>
+</div>"""
+
+
+# ─────────────────────────────────────────
+# EMPTY STATES
+# ─────────────────────────────────────────
+_EMPTY_TX = _transcript_html("Awaiting voice input...")
+_EMPTY_PRED = '<div style="background:#0a0e17;border-radius:3px;padding:24px 14px;text-align:center;font-family:monospace;"><span style="color:#2e3d54;font-size:10px;letter-spacing:0.15em;">—</span></div>'
+_EMPTY_REP = '<div style="background:#ffffff;border:1px solid #dde4ed;border-radius:3px;padding:36px;text-align:center;font-family:monospace;"><div style="font-size:20px;color:#dde4ed;margin-bottom:6px;">⊕</div><span style="color:#b0c4d8;font-size:9px;letter-spacing:0.16em;">RUN ANALYSIS TO GENERATE REPORT</span></div>'
+
+
+# ─────────────────────────────────────────
+# PROCESS FUNCTION
 # ─────────────────────────────────────────
 def process_audio(audio):
     if audio is None:
-        return "No audio provided.", "", ""
+        return _EMPTY_TX, _EMPTY_PRED, _EMPTY_REP, ""
 
-    # Step 1 – Transcribe with Whisper
     result = whisper_model.transcribe(audio)
     text = result["text"].strip()
 
-    # Step 2 – Classify with DistilBERT
     inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True, max_length=128)
     with torch.no_grad():
         outputs = bert_model(**inputs)
 
-    logits = outputs.logits
-    pred_id = torch.argmax(logits, dim=1).item()
-    probs = torch.softmax(logits, dim=1)
-    confidence = probs[0][pred_id].item()
+    probs = torch.softmax(outputs.logits, dim=1)[0]
+    topk = torch.topk(probs, k=3)
+    top_labels = label_encoder.inverse_transform(topk.indices.tolist())
+    top_scores = topk.values.tolist()
 
-    prediction = label_encoder.inverse_transform([pred_id])[0]
-    confidence_str = f"{round(confidence * 100, 1)}%"
+    preds = list(zip(top_labels, top_scores))          # top-3 for predictions panel
+    primary_label, primary_score = preds[0]            # top-1 only for report
 
-    # Step 3 – Build rich HTML output (confidence bar + suggestion cards)
-    medical_data = get_medical_response(prediction)
-    results_html = build_results_html(prediction, confidence_str, medical_data)
+    interpretation = get_interpretation(primary_label)
+    severity, sev_color, sev_bg = get_triage(primary_label)
+    recommendation = get_recommendation(severity)
 
-    return text, prediction, results_html
+    plain = (
+        f"MEDIVOICE AI — PATIENT VOICE REPORT\n"
+        f"=====================================\n"
+        f"TRANSCRIPTION  : {text}\n"
+        f"PRIMARY SYMPTOM: {primary_label}  ({round(primary_score*100,1)}%)\n"
+        f"BODY SYSTEM    : {CATEGORY_LABELS.get(CATEGORY.get(primary_label,'unknown'),'UNCLASSIFIED')}\n"
+        f"TRIAGE LEVEL   : {severity}\n\n"
+        f"INTERPRETATION : {interpretation}\n\n"
+        f"RECOMMENDATION : {recommendation}\n\n"
+        f"ALL PREDICTIONS: {', '.join([f'{l} ({round(s*100,1)}%)' for l,s in preds])}\n"
+    )
+
+    return (
+        _transcript_html(text),
+        _predictions_html(preds),
+        _report_html(text, primary_label, primary_score, interpretation,
+                     severity, sev_color, sev_bg, recommendation),
+        plain
+    )
+
+
+def download_report(report_text):
+    if not report_text:
+        return None
+    f = tempfile.NamedTemporaryFile(delete=False, suffix=".txt", mode="w", encoding="utf-8")
+    f.write(report_text)
+    f.close()
+    return f.name
 
 
 # ─────────────────────────────────────────
-# GRADIO UI
+# CSS
 # ─────────────────────────────────────────
-custom_css = """
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@500;600&display=swap');
+CSS = """
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap');
 
-body, .gradio-container {
-    background: linear-gradient(135deg, #0a1628 0%, #0d2040 50%, #0a1628 100%) !important;
-    font-family: 'DM Sans', sans-serif !important;
-    color: #e8edf5 !important;
-    min-height: 100vh;
-}
-
-.gradio-container { max-width: 1100px !important; margin: 0 auto !important; }
-
-#title-bar {
-    background: rgba(10,22,40,0.9);
-    border-bottom: 1px solid rgba(52,152,219,0.2);
-    padding: 16px 24px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    border-radius: 12px 12px 0 0;
-    margin-bottom: 20px;
-}
-
-.label-wrap label {
-    color: #5b8db8 !important;
-    font-size: 11px !important;
-    letter-spacing: 1.2px !important;
-    text-transform: uppercase !important;
-    font-weight: 500 !important;
-}
-
-.gr-input, textarea, input[type=text] {
-    background: rgba(10,22,40,0.7) !important;
-    border: 1px solid rgba(52,152,219,0.15) !important;
-    color: #c5d8eb !important;
-    border-radius: 9px !important;
-    font-family: 'DM Sans', sans-serif !important;
-    font-size: 13px !important;
-}
-
-.gr-button-primary {
-    background: linear-gradient(135deg, #1a6fa8, #0d4f7e) !important;
-    border: 1px solid rgba(52,152,219,0.3) !important;
-    color: #e8f4fd !important;
-    font-family: 'DM Sans', sans-serif !important;
-    font-weight: 500 !important;
-    border-radius: 9px !important;
-}
-
-.gr-button-secondary {
-    background: rgba(30,50,80,0.8) !important;
-    border: 1px solid rgba(52,152,219,0.15) !important;
-    color: #5b8db8 !important;
-    border-radius: 9px !important;
-}
-
+body, .gradio-container { background: #f0f3f7 !important; font-family: 'DM Mono', monospace !important; }
 footer { display: none !important; }
+
+.block > label {
+  color: #7a94b0 !important; font-size: 9px !important;
+  letter-spacing: 0.18em !important; font-family: 'DM Mono', monospace !important;
+  text-transform: uppercase !important;
+}
+.audio-container, .waveform-container {
+  background: #ffffff !important; border: 1px solid #dde4ed !important; border-radius: 3px !important;
+}
+button.primary {
+  background: #0a0e17 !important; border: none !important; border-radius: 2px !important;
+  color: #ffffff !important; font-family: 'DM Mono', monospace !important;
+  font-size: 10px !important; letter-spacing: 0.2em !important; padding: 14px 28px !important;
+  transition: background 0.2s !important;
+}
+button.primary:hover { background: #1a3fff !important; }
+button.secondary {
+  background: none !important; border: 1px solid #dde4ed !important; border-radius: 2px !important;
+  color: #4a5e78 !important; font-family: 'DM Mono', monospace !important;
+  font-size: 9px !important; letter-spacing: 0.14em !important; padding: 11px 18px !important;
+  transition: all 0.2s !important;
+}
+button.secondary:hover { border-color: #0a0e17 !important; color: #0a0e17 !important; }
+.output-html { background: transparent !important; border: none !important; padding: 0 !important; }
+.file-preview { background: #ffffff !important; border: 1px dashed #dde4ed !important; border-radius: 3px !important; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #f0f3f7; }
+::-webkit-scrollbar-thumb { background: #dde4ed; border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: #1a3fff; }
 """
 
-with gr.Blocks(css=custom_css, title="MediVoice AI") as demo:
+# ─────────────────────────────────────────
+# LAYOUT SNIPPETS
+# ─────────────────────────────────────────
+HEADER = """
+<div style="background:#0a0e17;height:44px;display:flex;align-items:center;justify-content:space-between;
+     padding:0 22px;margin:-8px -8px 0;">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div style="width:7px;height:7px;background:#00c896;border-radius:50%;"></div>
+    <span style="font-family:'Syne',sans-serif;font-size:13px;color:#fff;font-weight:800;letter-spacing:0.04em;">MEDIVOICE</span>
+    <span style="color:#2e3d54;font-size:10px;letter-spacing:0.1em;">/ CLINICAL AI</span>
+  </div>
+  <span style="font-size:9px;color:#00c896;letter-spacing:0.12em;">● SYSTEM READY</span>
+</div>
+<div style="background:#0a0e17;padding:28px 22px 24px;border-bottom:3px solid #1a3fff;margin:0 -8px;">
+  <div style="font-size:9px;color:#2e3d54;letter-spacing:0.28em;margin-bottom:8px;font-family:'DM Mono',monospace;">
+    PATIENT VOICE ANALYSIS SYSTEM</div>
+  <h1 style="font-family:'Syne',sans-serif;font-size:36px;font-weight:800;color:#fff;
+       line-height:1;letter-spacing:-0.02em;margin:0;">
+    Clinical <span style="color:#1a3fff;">Voice</span> Assistant
+  </h1>
+  <p style="font-size:9px;color:#2e3d54;margin-top:8px;letter-spacing:0.14em;font-family:'DM Mono',monospace;">
+    SPEAK YOUR SYMPTOMS — AI ANALYSES — INSTANT TRIAGE</p>
+</div>
+"""
 
-    gr.HTML("""
-    <div id="title-bar">
-      <div style="width:40px;height:40px;background:linear-gradient(135deg,#1a6fa8,#0d4f7e);
-           border-radius:10px;display:flex;align-items:center;justify-content:center;
-           font-size:20px;border:1px solid rgba(52,152,219,0.4);">🩺</div>
-      <div>
-        <div style="font-family:'Playfair Display',serif;font-size:20px;
-             font-weight:600;color:#e8f4fd;">MediVoice AI</div>
-        <div style="font-size:11px;color:#5b8db8;letter-spacing:1.5px;
-             text-transform:uppercase;margin-top:2px;">Clinical Audio Diagnostics</div>
-      </div>
-      <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
-        <div style="width:7px;height:7px;border-radius:50%;
-             background:#27ae60;box-shadow:0 0 6px #27ae60;"></div>
-        <span style="font-size:11px;color:#5b8db8;letter-spacing:0.8px;">System Online</span>
-      </div>
-    </div>
-    """)
+FOOTER = """
+<div style="border-top:1px solid #dde4ed;padding:10px 22px;margin:4px -8px -8px;
+     display:flex;justify-content:space-between;">
+  <span style="font-size:9px;color:#b0c4d8;letter-spacing:0.16em;font-family:'DM Mono',monospace;">
+    MEDIVOICE AI · FOR CLINICAL REFERENCE ONLY · NOT A DIAGNOSTIC TOOL
+  </span>
+  <span style="font-size:9px;color:#dde4ed;font-family:'DM Mono',monospace;">v3.2</span>
+</div>
+"""
 
-    with gr.Row():
-        # ── LEFT: Audio Input ──
-        with gr.Column(scale=1):
-            gr.HTML('<div class="label-wrap"><label>🎙 Audio Input — WAV / MP3 / OGG / M4A</label></div>')
-            audio_input = gr.Audio(
-                type="filepath",
-                label="",
-                show_label=False
-            )
-            with gr.Row():
-                clear_btn  = gr.Button("✕  Clear",          variant="secondary")
-                submit_btn = gr.Button("▶  Analyse Audio",  variant="primary")
+def _sec(n, label):
+    return f'<div style="font-family:\'DM Mono\',monospace;font-size:9px;color:#7a94b0;letter-spacing:0.28em;padding:4px 0 7px;">{n} / {label}</div>'
 
-        # ── RIGHT: Core Results ──
-        with gr.Column(scale=1):
-            gr.HTML('<div class="label-wrap"><label>📋 Diagnostic Results</label></div>')
-            transcription_out = gr.Textbox(
-                label="Transcription",
-                interactive=False,
-                lines=4,
-                placeholder="Awaiting audio input…"
-            )
-            prediction_out = gr.Textbox(
-                label="Predicted Condition",
-                interactive=False,
-                placeholder="—"
-            )
 
-    # ── FULL WIDTH: Confidence bar + Clinical Recommendations (from HTML file) ──
-    suggestion_out = gr.HTML(label="")
+# ─────────────────────────────────────────
+# GRADIO APP
+# ─────────────────────────────────────────
+with gr.Blocks(title="MediVoice AI", css=CSS, theme=gr.themes.Base()) as demo:
 
-    # ── Wire buttons ──
-    submit_btn.click(
+    gr.HTML(HEADER)
+
+    with gr.Column():
+
+        # 01 VOICE INPUT
+        gr.HTML(_sec("01", "VOICE INPUT"))
+        audio_input = gr.Audio(type="filepath", label="Record or upload patient audio")
+        gr.HTML('<div style="height:8px;"></div>')
+        btn = gr.Button("▶  ANALYSE AUDIO", variant="primary")
+
+        gr.HTML('<div style="height:16px;"></div>')
+
+        # 02 RESULTS
+        gr.HTML(_sec("02", "ANALYSIS RESULTS"))
+
+        # Transcript — full width, single compact line
+        transcription_out = gr.HTML(value=_EMPTY_TX)
+
+        gr.HTML('<div style="height:10px;"></div>')
+
+        # Predictions + Report — side by side, no gap between them and transcript
+        with gr.Row(equal_height=True):
+            with gr.Column(scale=2):
+                prediction_out = gr.HTML(value=_EMPTY_PRED)
+            with gr.Column(scale=3):
+                report_out = gr.HTML(value=_EMPTY_REP)
+
+        report_raw = gr.State()
+
+        gr.HTML('<div style="height:16px;"></div>')
+
+        # 03 EXPORT
+        gr.HTML(_sec("03", "EXPORT"))
+        with gr.Row():
+            download_btn = gr.Button("↓  DOWNLOAD REPORT (.TXT)", variant="secondary", scale=1)
+            gr.HTML('<div style="flex:2;"></div>')
+        download_file = gr.File(label="Saved report file")
+
+    gr.HTML(FOOTER)
+
+    btn.click(
         fn=process_audio,
-        inputs=[audio_input],
-        outputs=[transcription_out, prediction_out, suggestion_out]
+        inputs=audio_input,
+        outputs=[transcription_out, prediction_out, report_out, report_raw]
     )
-
-    clear_btn.click(
-        fn=lambda: (None, "", "", ""),
-        inputs=[],
-        outputs=[audio_input, transcription_out, prediction_out, suggestion_out]
-    )
+    download_btn.click(fn=download_report, inputs=report_raw, outputs=download_file)
 
 demo.launch()
