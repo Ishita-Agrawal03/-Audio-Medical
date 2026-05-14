@@ -20,6 +20,14 @@ This project simulates the role of a hospital assistant who initially interacts 
 
 ---
 
+# 🌐 Live Demo
+
+🚀 Try the deployed application here:
+
+https://huggingface.co/spaces/Ishitaagrawal03/Audio-Medical
+
+---
+
 # 🚀 Key Features
 
 ✅ Speech-to-Text using OpenAI Whisper
@@ -380,9 +388,35 @@ demo.launch()
 
 ---
 
+🚀 Deployment
+
+This project is deployed on Hugging Face Spaces using Gradio for creating an interactive AI-powered healthcare interface.
+
+🌐 Deployment Platform
+Hugging Face Spaces
+Gradio Framework
+🔥 Deployment Features
+Real-time speech-to-text processing
+AI-powered disease prediction
+Browser-based accessibility
+Publicly shareable interface
+Lightweight deployment
+📌 Deployment Workflow
+User Voice Input
+       ↓
+Whisper Speech Recognition
+       ↓
+DistilBERT Disease Prediction
+       ↓
+Medical Report Generation
+       ↓
+Gradio Interface
+       ↓
+Hugging Face Spaces
 # 📂 Project Structure
 
 ```text
+
 AI-Medical-Speech-Assistant/
 │
 ├── .gitattributes
