@@ -395,12 +395,14 @@ This project is deployed on Hugging Face Spaces using Gradio for creating an int
 🌐 Deployment Platform
 Hugging Face Spaces
 Gradio Framework
+
 🔥 Deployment Features
 Real-time speech-to-text processing
 AI-powered disease prediction
 Browser-based accessibility
 Publicly shareable interface
 Lightweight deployment
+
 📌 Deployment Workflow
 User Voice Input
        ↓
@@ -413,6 +415,7 @@ Medical Report Generation
 Gradio Interface
        ↓
 Hugging Face Spaces
+
 # 📂 Project Structure
 
 ```text
