@@ -2,14 +2,6 @@
 
 ### Intelligent Disease Prediction & Medical Report Generation from Voice Input
 
-![Python](https://img.shields.io/badge/Python-3.10-blue?style=for-the-badge\&logo=python)
-![Machine Learning](https://img.shields.io/badge/Machine%20Learning-AI-green?style=for-the-badge)
-![Transformers](https://img.shields.io/badge/HuggingFace-Transformers-yellow?style=for-the-badge)
-![Gradio](https://img.shields.io/badge/Gradio-UI-orange?style=for-the-badge)
-![Whisper](https://img.shields.io/badge/OpenAI-Whisper-red?style=for-the-badge)
-
----
-
 # 📌 Project Overview
 
 AI Medical Speech Assistant is an intelligent healthcare support system that converts a patient’s speech into medical insights using Artificial Intelligence and Natural Language Processing (NLP).
